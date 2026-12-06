@@ -747,7 +747,7 @@ void OrderEntry::operator()(Trace<protocol::json::BatchOrdersAck> const &event, 
           .price = NaN,
       };
       create_trace_and_dispatch(shared_.dispatcher, trace_info, response, stream_id, user_id, order_id);
-    } else if (shared_.settings.oms.allow_unsafe_order_ack) {
+    } else if (shared_.settings.app.disable_strict_order_ack) {
       auto external_order_id = fmt::format("{}"sv, item.order_id);
       auto remaining_quantity = item.orig_qty - item.executed_qty;
       auto order_update = server::oms::OrderUpdate{
@@ -848,7 +848,7 @@ void OrderEntry::place_order_ack(Trace<web::rest::Response> const &event, uint8_
       protocol::json::PlaceOrderAck place_order_ack{body, decode_buffer_};
       log::info<2>("place_order_ack={}"sv, place_order_ack);
       log::warn("DEBUG place_order_ack={}"sv, place_order_ack);
-      if (shared_.settings.oms.allow_unsafe_order_ack) {
+      if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, place_order_ack, user_id, order_id, version);
       }
     };
@@ -964,7 +964,7 @@ void OrderEntry::modify_order_ack(Trace<web::rest::Response> const &event, uint8
       protocol::json::ModifyOrderAck modify_order_ack{body, decode_buffer_};
       log::info<2>("modify_order_ack={}"sv, modify_order_ack);
       log::warn("DEBUG modify_order_ack={}"sv, modify_order_ack);
-      if (shared_.settings.oms.allow_unsafe_order_ack) {
+      if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, modify_order_ack, user_id, order_id, version);
       }
     };
@@ -1080,7 +1080,7 @@ void OrderEntry::cancel_order_ack(Trace<web::rest::Response> const &event, uint8
       protocol::json::CancelOrderAck cancel_order_ack{body, decode_buffer_};
       log::info<2>("cancel_order_ack={}"sv, cancel_order_ack);
       log::warn("DEBUG cancel_order_ack={}"sv, cancel_order_ack);
-      if (shared_.settings.oms.allow_unsafe_order_ack) {
+      if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, cancel_order_ack, user_id, order_id, version);
       }
     };
