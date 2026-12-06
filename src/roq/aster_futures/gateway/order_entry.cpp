@@ -203,27 +203,16 @@ void OrderEntry::operator()(Trace<server::oms::Batch> const &event) {
   batch_orders(event);
 }
 
-void OrderEntry::operator()(
-    Trace<CreateOrder> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
-  place_order(event, order, ref_data, request_id);
+void OrderEntry::operator()(Trace<server::oms::Create> const &event) {
+  place_order(event);
 }
 
-void OrderEntry::operator()(
-    Trace<ModifyOrder> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    std::string_view const &previous_request_id) {
-  modify_order(event, order, ref_data, request_id, previous_request_id);
+void OrderEntry::operator()(Trace<server::oms::Modify> const &event) {
+  modify_order(event);
 }
 
-void OrderEntry::operator()(
-    Trace<CancelOrder> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    std::string_view const &previous_request_id) {
-  cancel_order(event, order, ref_data, request_id, previous_request_id);
+void OrderEntry::operator()(Trace<server::oms::Cancel> const &event) {
+  cancel_order(event);
 }
 
 void OrderEntry::operator()(Trace<CancelAllOrders> const &event, std::string_view const &request_id) {
@@ -795,13 +784,13 @@ void OrderEntry::operator()(Trace<protocol::json::BatchOrdersAck> const &event, 
 
 // place-order
 
-void OrderEntry::place_order(
-    Trace<CreateOrder> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
+void OrderEntry::place_order(Trace<server::oms::Create> const &event) {
   profile_.place_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, create_order] = event;
+    auto &[trace_info, create] = event;
+    auto &[order, ref_data, create_order, request_id] = create;
     auto query = protocol::json::Encoder::place_order(encode_buffer_, create_order, order, ref_data, request_id);
     auto query_2 = account_.create_query(trace_info, query);
     auto request = web::rest::Request{
@@ -908,17 +897,13 @@ void OrderEntry::operator()(
 
 // modify-order
 
-void OrderEntry::modify_order(
-    Trace<ModifyOrder> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+void OrderEntry::modify_order(Trace<server::oms::Modify> const &event) {
   profile_.modify_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, modify_order] = event;
+    auto &[trace_info, modify] = event;
+    auto &[order, ref_data, modify_order, request_id, previous_request_id] = modify;
     auto query = protocol::json::Encoder::modify_order(encode_buffer_, modify_order, order, ref_data, request_id);
     auto query_2 = account_.create_query(trace_info, query);
     auto request = web::rest::Request{
@@ -1024,17 +1009,13 @@ void OrderEntry::operator()(
 
 // cancel-order
 
-void OrderEntry::cancel_order(
-    Trace<CancelOrder> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+void OrderEntry::cancel_order(Trace<server::oms::Cancel> const &event) {
   profile_.cancel_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, cancel_order] = event;
+    auto &[trace_info, cancel] = event;
+    auto &[order, ref_data, cancel_order, request_id, previous_request_id] = cancel;
     auto query = protocol::json::Encoder::cancel_order(encode_buffer_, cancel_order, order, ref_data, request_id);
     auto query_2 = account_.create_query(trace_info, query);
     auto request = web::rest::Request{

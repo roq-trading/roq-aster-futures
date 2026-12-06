@@ -62,7 +62,7 @@ std::string_view Encoder::batch_orders(std::string &buffer, server::oms::Batch c
   buffer.clear();
   fmt::format_to(std::back_inserter(buffer), "batchOrders=%5B"sv);
   auto first = true;
-  for (auto &item : batch.create_request) {
+  for (auto &item : batch.create) {
     auto &[order, ref_data, create_order, request_id] = item;
     if (first) {
       first = false;
