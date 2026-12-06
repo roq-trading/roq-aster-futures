@@ -31,6 +31,7 @@
 #include "roq/aster_futures/protocol/json/order_ack.hpp"
 #include "roq/aster_futures/protocol/json/user_trades_ack.hpp"
 
+#include "roq/aster_futures/protocol/json/batch_orders_ack.hpp"
 #include "roq/aster_futures/protocol/json/cancel_all_orders_ack.hpp"
 #include "roq/aster_futures/protocol/json/cancel_order_ack.hpp"
 #include "roq/aster_futures/protocol/json/modify_order_ack.hpp"
@@ -118,6 +119,12 @@ struct OrderEntry final : public Base<OrderEntry>, public server::OrderActionStr
   void get_user_trades_ack(Trace<web::rest::Response> const &);
   void operator()(Trace<protocol::json::UserTradesAck> const &);
 
+  // batch-orders
+
+  void batch_orders(Trace<server::oms::Batch> const &);
+  void batch_orders_ack(Trace<web::rest::Response> const &, uint8_t user_id);
+  void operator()(Trace<protocol::json::BatchOrdersAck> const &, uint8_t user_id, std::span<uint64_t> const &order_ids);
+
   // place-order
 
   void place_order(Trace<CreateOrder> const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id);
@@ -183,6 +190,7 @@ struct OrderEntry final : public Base<OrderEntry>, public server::OrderActionStr
         open_orders, open_orders_ack,                    //
         order, order_ack,                                //
         user_trades, user_trades_ack,                    //
+        batch_orders, batch_orders_ack,                  //
         place_order, place_order_ack,                    //
         modify_order, modify_order_ack,                  //
         cancel_order, cancel_order_ack,                  //
@@ -198,6 +206,7 @@ struct OrderEntry final : public Base<OrderEntry>, public server::OrderActionStr
   std::string encode_buffer_;
   std::chrono::nanoseconds next_heartbeat_ = {};
   size_t download_stale_orders_counter_ = {};
+  std::deque<std::vector<uint64_t>> batch_orders_;
 };
 
 }  // namespace gateway

@@ -57,6 +57,63 @@ std::string_view Encoder::user_trades(std::string &buffer, std::chrono::millisec
   return buffer;
 }
 
+// URL encoded JSON (%5B=[, %5D=], %7B={, %7D=}, %22=", %3A=:, %2C=,)
+std::string_view Encoder::batch_orders(std::string &buffer, server::oms::Batch const &batch, std::vector<uint64_t> &order_ids) {
+  buffer.clear();
+  fmt::format_to(std::back_inserter(buffer), "batchOrders=%5B"sv);
+  auto first = true;
+  for (auto &item : batch.create_request) {
+    auto &[order, ref_data, create_order, request_id] = item;
+    if (first) {
+      first = false;
+    } else {
+      fmt::format_to(std::back_inserter(buffer), ","sv);
+    }
+    fmt::format_to(std::back_inserter(buffer), "%7B"sv);
+    auto reduce_only = create_order.execution_instructions.has(ExecutionInstruction::DO_NOT_INCREASE);
+    fmt::format_to(
+        std::back_inserter(buffer),
+        "%22newClientOrderId%22%3A%22{}%22%2C"
+        "%22symbol%22%3A%22{}%22%2C"
+        "%22type%22%3A%22{}%22%2C"
+        "%22side%22%3A%22{}%22%2C"
+        "%22reduceOnly%22%3A{}%2C"
+        "%22quantity%22%3A%22{}%22"sv,
+        request_id,
+        create_order.symbol,
+        map(create_order.order_type).template get<json::OrderType>().as_raw_text(),
+        map(create_order.side).template get<json::Side>().as_raw_text(),
+        reduce_only,
+        Decimal{create_order.quantity, ref_data.quantity.precision});
+    if (create_order.order_type == roq::OrderType::LIMIT) {
+      auto time_in_force = [&]() -> json::TimeInForce {
+        if (create_order.execution_instructions.has(ExecutionInstruction::PARTICIPATE_DO_NOT_INITIATE)) {
+          return json::TimeInForce::GTX;
+        }
+        return map(create_order.time_in_force);
+      }();
+      fmt::format_to(
+          std::back_inserter(buffer),
+          "%2C"
+          "%22price%22%3A%22{}%22%2C"
+          "%22timeInForce%22%3A%22{}%22"sv,
+          Decimal{create_order.price, ref_data.price.precision},
+          time_in_force.as_raw_text());
+    }
+    if (create_order.position_effect != roq::PositionEffect{}) {
+      fmt::format_to(
+          std::back_inserter(buffer),
+          "%2C"
+          "%22positionSide%22%3A%22{}%22"sv,
+          map(create_order.position_effect, create_order.side).template get<json::PositionSide>().as_raw_text());
+    }
+    fmt::format_to(std::back_inserter(buffer), "%7D"sv);
+    order_ids.emplace_back(order.order_id);
+  }
+  fmt::format_to(std::back_inserter(buffer), "%5D"sv);
+  return buffer;
+}
+
 std::string_view Encoder::place_order(
     std::string &buffer,
     CreateOrder const &create_order,
@@ -165,12 +222,15 @@ std::string_view Encoder::cancel_all_orders(
   return buffer;
 }
 
-std::string_view Encoder::countdown_cancel_all(std::string &buffer, std::chrono::milliseconds countdown, std::string_view const &symbol) {
+std::string_view Encoder::countdown_cancel_all(
+    std::string &buffer, std::chrono::milliseconds now_utc, std::chrono::milliseconds countdown, std::string_view const &symbol) {
   buffer.clear();
   fmt::format_to(
       std::back_inserter(buffer),
-      "countdown={}"
+      "timestamp={}"
+      "&countdownTime={}"
       "&symbol={}"sv,
+      now_utc.count(),
       countdown.count(),
       symbol);
   return buffer;

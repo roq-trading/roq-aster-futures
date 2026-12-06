@@ -11,6 +11,8 @@ account_update_data.hpp
 account_update_data_balances_item.hpp
 account_update_data_positions_item.hpp
 agg_trade.hpp
+batch_orders_ack.hpp
+batch_orders_ack_item.hpp
 book_ticker.hpp
 cancel_all_orders_ack.hpp
 cancel_order_ack.hpp
@@ -67,6 +69,8 @@ account_update_data.cpp
 account_update_data_balances_item.cpp
 account_update_data_positions_item.cpp
 agg_trade.cpp
+batch_orders_ack.cpp
+batch_orders_ack_item.cpp
 book_ticker.cpp
 cancel_all_orders_ack.cpp
 cancel_order_ack.cpp

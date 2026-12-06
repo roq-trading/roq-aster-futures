@@ -4,6 +4,8 @@
 
 #include "roq/mask.hpp"
 
+#include "roq/utils/safe_cast.hpp"
+
 #include "roq/utils/metrics/factory.hpp"
 
 #include "roq/server/oms/exceptions.hpp"
@@ -28,10 +30,11 @@ auto const NAME = "om"sv;
 auto const SUPPORTS = Mask{
     SupportType::FUNDS,
     SupportType::POSITION,
+    SupportType::ORDER_ACK,
+    SupportType::BATCH_ORDER,
     SupportType::CREATE_ORDER,
     SupportType::MODIFY_ORDER,
     SupportType::CANCEL_ORDER,
-    SupportType::ORDER_ACK,
 };
 
 size_t const MAX_DECODE_BUFFER_DEPTH = 2;
@@ -98,6 +101,8 @@ OrderEntry::OrderEntry(Handler &handler, io::Context &context, uint16_t stream_i
           .order_ack = create_metrics(shared.settings, name_, "order_ack"sv),
           .user_trades = create_metrics(shared.settings, name_, "user_trades"sv),
           .user_trades_ack = create_metrics(shared.settings, name_, "user_trades_ack"sv),
+          .batch_orders = create_metrics(shared.settings, name_, "batch_orders"sv),
+          .batch_orders_ack = create_metrics(shared.settings, name_, "batch_orders_ack"sv),
           .place_order = create_metrics(shared.settings, name_, "place_order"sv),
           .place_order_ack = create_metrics(shared.settings, name_, "place_order_ack"sv),
           .modify_order = create_metrics(shared.settings, name_, "modify_order"sv),
@@ -132,6 +137,8 @@ void OrderEntry::operator()(metrics::Writer &writer) const {
       .write(profile_.order_ack, metrics::Type::PROFILE)
       .write(profile_.user_trades, metrics::Type::PROFILE)
       .write(profile_.user_trades_ack, metrics::Type::PROFILE)
+      .write(profile_.batch_orders, metrics::Type::PROFILE)
+      .write(profile_.batch_orders_ack, metrics::Type::PROFILE)
       .write(profile_.place_order, metrics::Type::PROFILE)
       .write(profile_.place_order_ack, metrics::Type::PROFILE)
       .write(profile_.modify_order, metrics::Type::PROFILE)
@@ -192,8 +199,8 @@ void OrderEntry::operator()(Trace<ConnectionStatus> const &event, std::string_vi
 
 // server::OrderActionStream
 
-void OrderEntry::operator()(Trace<server::oms::Batch> const &) {
-  throw server::oms::NotSupported{"not supported"sv};
+void OrderEntry::operator()(Trace<server::oms::Batch> const &event) {
+  batch_orders(event);
 }
 
 void OrderEntry::operator()(
@@ -235,6 +242,7 @@ void OrderEntry::operator()(Trace<web::rest::Disconnected> const &event) {
   ++counter_.disconnect;
   publish(trace_info, ConnectionStatus::DISCONNECTED);
   next_heartbeat_ = {};
+  batch_orders_.clear();
 }
 
 void OrderEntry::operator()(Trace<web::rest::Latency> const &event) {
@@ -646,6 +654,142 @@ void OrderEntry::operator()(Trace<protocol::json::UserTradesAck> const &event) {
   auto &[trace_info, user_trades_ack] = event;
   for (auto &item : user_trades_ack.data) {
     log::info<4>("item={}"sv, item);
+  }
+}
+
+// batch-orders
+
+void OrderEntry::batch_orders(Trace<server::oms::Batch> const &event) {
+  profile_.batch_orders([&]() {
+    if (!ready()) {
+      throw server::oms::NotReady{"not ready"sv};
+    }
+    auto &[trace_info, batch] = event;
+    std::vector<uint64_t> order_ids;
+    auto query = protocol::json::Encoder::batch_orders(encode_buffer_, batch, order_ids);
+    log::warn("DEBUG query={}"sv, query);
+    auto query_2 = account_.create_query(trace_info, query);
+    auto request = web::rest::Request{
+        .method = web::http::Method::POST,
+        .path = shared_.api.order_management.batch_orders,
+        .query = query_2,
+        .accept = web::http::Accept::APPLICATION_JSON,
+        .content_type = web::http::ContentType::APPLICATION_X_WWW_FORM_URLENCODED,
+        .headers = {},
+        .body = {},
+        .quality_of_service = {},
+    };
+    auto callback = [this, user_id = batch.user_id](auto &event, [[maybe_unused]] auto &request_id) { batch_orders_ack(event, user_id); };
+    (*connection_)(request, callback, batch.request_id);
+    batch_orders_.emplace_back(std::move(order_ids));
+  });
+}
+
+void OrderEntry::batch_orders_ack(Trace<web::rest::Response> const &event, uint8_t user_id) {
+  profile_.batch_orders_ack([&]() {
+    auto &[trace_info, response] = event;
+    auto &order_ids = batch_orders_.front();
+    auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
+      log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
+      // note! we can't parse the message because Aster seems to copy the raw JSON into a string without escaping
+      auto response = server::oms::Response{
+          .request_type = RequestType::CREATE_ORDER,
+          .origin = Origin::EXCHANGE,
+          .request_status = RequestStatus::REJECTED,
+          .error = Error::UNKNOWN,
+          .text = {},
+          .version = 1,
+          .request_id = {},
+          .external_trace_id = {},
+          .external_order_id = {},
+          .client_order_id = {},
+          .quantity = NaN,
+          .price = NaN,
+      };
+      for (auto &order_id : order_ids) {
+        create_trace_and_dispatch(shared_.dispatcher, trace_info, response, stream_id, user_id, order_id);
+      }
+    };
+    auto handle_success = [&](auto &body) {
+      if (std::empty(batch_orders_)) {
+        log::fatal("Unexpected"sv);
+      }
+      protocol::json::BatchOrdersAck batch_orders_ack{body, decode_buffer_};
+      log::info<2>("batch_orders_ack={}"sv, batch_orders_ack);
+      create_trace_and_dispatch_2(trace_info, batch_orders_ack, user_id, order_ids);
+    };
+    process_response(event, handle_error, handle_success);
+    batch_orders_.pop_front();
+  });
+}
+
+void OrderEntry::operator()(Trace<protocol::json::BatchOrdersAck> const &event, uint8_t user_id, std::span<uint64_t> const &order_ids) {
+  auto &[trace_info, batch_orders_ack] = event;
+  if (std::size(batch_orders_ack.data) != std::size(order_ids)) {
+    log::fatal("Unexpected: {}/{}"sv, std::size(batch_orders_ack.data), std::size(order_ids));
+  }
+  for (size_t i = 0; i != std::size(batch_orders_ack.data); ++i) {
+    auto &item = batch_orders_ack.data[i];
+    auto order_id = order_ids[i];
+    if (item.code != 0) {
+      auto response = server::oms::Response{
+          .request_type = RequestType::CREATE_ORDER,
+          .origin = Origin::EXCHANGE,
+          .request_status = RequestStatus::REJECTED,
+          .error = map(item.code),
+          .text = item.msg,
+          .version = 1,
+          .request_id = {},
+          .external_trace_id = {},
+          .external_order_id = {},
+          .client_order_id = {},
+          .quantity = NaN,
+          .price = NaN,
+      };
+      create_trace_and_dispatch(shared_.dispatcher, trace_info, response, stream_id, user_id, order_id);
+    } else if (shared_.settings.oms.allow_unsafe_order_ack) {
+      auto external_order_id = fmt::format("{}"sv, item.order_id);
+      auto remaining_quantity = item.orig_qty - item.executed_qty;
+      auto order_update = server::oms::OrderUpdate{
+          .account = account_.name,
+          .exchange = shared_.settings.exchange,
+          .symbol = item.symbol,
+          .side = map(item.side),
+          .position_effect = map(item.position_side, item.side),
+          .margin_mode = {},
+          .max_show_quantity = NaN,
+          .order_type = map(item.type),
+          .time_in_force = map(item.time_in_force),
+          .execution_instructions = {},  // XXX map from time_in_force + reduce_only
+          .execution_destination = {},
+          .create_time_utc = item.update_time,
+          .update_time_utc = item.update_time,
+          .external_trace_id = {},
+          .external_account = {},
+          .external_order_id = external_order_id,
+          .client_order_id = item.client_order_id,
+          .order_status = map(item.status),
+          .error = {},
+          .text = {},
+          .quantity = item.orig_qty,
+          .price = item.price,
+          .stop_price = NaN,
+          .leverage = NaN,
+          .remaining_quantity = remaining_quantity,
+          .traded_quantity = item.executed_qty,
+          .average_traded_price = item.avg_price,
+          .last_traded_quantity = NaN,
+          .last_traded_price = NaN,
+          .last_liquidity = {},
+          .routing_id = {},
+          .max_request_version = {},
+          .max_response_version = {},
+          .max_accepted_version = {},
+          .update_type = UpdateType::INCREMENTAL,
+          .sending_time_utc = {},
+      };
+      create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
+    }
   }
 }
 
@@ -1077,28 +1221,35 @@ void OrderEntry::operator()(Trace<protocol::json::CancelAllOrdersAck> const &eve
 
 void OrderEntry::countdown_cancel_all(TraceInfo const &trace_info) {
   profile_.countdown_cancel_all([&]() {
-    auto query =
-        protocol::json::Encoder::countdown_cancel_all(encode_buffer_, std::chrono::duration_cast<std::chrono::seconds>(shared_.settings.rest.ping_freq), {});
-    auto query_2 = account_.create_query(trace_info, query);
-    auto request = web::rest::Request{
-        .method = web::http::Method::POST,
-        .path = shared_.api.order_management.countdown_cancel_all,
-        .query = query_2,
-        .accept = web::http::Accept::APPLICATION_JSON,
-        .content_type = web::http::ContentType::APPLICATION_X_WWW_FORM_URLENCODED,
-        .headers = {},
-        .body = {},
-        .quality_of_service = {},
+    auto helper = [&](auto &symbol) {
+      auto query = protocol::json::Encoder::countdown_cancel_all(
+          encode_buffer_,
+          utils::safe_cast(trace_info.origin_create_time_utc),
+          std::chrono::duration_cast<std::chrono::seconds>(shared_.settings.rest.ping_freq),
+          symbol);
+      auto query_2 = account_.create_query(trace_info, query);
+      auto request = web::rest::Request{
+          .method = web::http::Method::POST,
+          .path = shared_.api.order_management.countdown_cancel_all,
+          .query = query_2,
+          .accept = web::http::Accept::APPLICATION_JSON,
+          .content_type = web::http::ContentType::APPLICATION_X_WWW_FORM_URLENCODED,
+          .headers = {},
+          .body = {},
+          .quality_of_service = {},
+      };
+      auto callback = [this](auto &event, [[maybe_unused]] auto &request_id) { countdown_cancel_all_ack(event); };
+      (*connection_)(request, callback, "countdown_cancel_all"sv);
     };
-    auto callback = [this](auto &event, [[maybe_unused]] auto &request_id) { countdown_cancel_all_ack(event); };
-    (*connection_)(request, callback, "countdown_cancel_all"sv);
+    if (shared_.dispatcher.get_all_order_symbols(helper, account)) {
+    } else {
+    }
   });
 }
 
 void OrderEntry::countdown_cancel_all_ack(Trace<web::rest::Response> const &event) {
   profile_.countdown_cancel_all_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto [status, category, body] = response.result();
     if (status != web::http::Status::OK) {
       log::warn(R"(DEBUG status={}, category={}, body="{}")"sv, status, category, body);

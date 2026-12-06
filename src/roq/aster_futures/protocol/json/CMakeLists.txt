@@ -16,6 +16,8 @@ set(AUTOGEN_SCHEMAS
     account_update_data_balances_item.json
     account_update_data_positions_item.json
     agg_trade.json
+    batch_orders_ack.json
+    batch_orders_ack_item.json
     book_ticker.json
     cancel_all_orders_ack.json
     cancel_order_ack.json

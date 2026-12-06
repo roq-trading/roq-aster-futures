@@ -24,6 +24,7 @@ API API::create(Settings const &) {
           .open_orders = "/fapi/v3/openOrders"sv,
           .order = "/fapi/v3/order"sv,
           .user_trades = "/fapi/v3/userTrades"sv,
+          .batch_orders = "/fapi/v3/batchOrders"sv,
           .place_order = "/fapi/v3/order"sv,
           .modify_order = "/fapi/v3/order"sv,
           .cancel_order = "/fapi/v3/order"sv,

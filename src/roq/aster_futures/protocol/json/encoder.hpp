@@ -11,6 +11,7 @@
 #include "roq/create_order.hpp"
 #include "roq/modify_order.hpp"
 
+#include "roq/server/oms/batch.hpp"
 #include "roq/server/oms/order.hpp"
 #include "roq/server/oms/ref_data.hpp"
 
@@ -31,6 +32,8 @@ struct Encoder final {
 
   static std::string_view user_trades(std::string &buffer, std::chrono::milliseconds start_time, std::string_view const &symbol);
 
+  static std::string_view batch_orders(std::string &buffer, server::oms::Batch const &, std::vector<uint64_t> &order_ids);
+
   static std::string_view place_order(
       std::string &buffer, CreateOrder const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id);
 
@@ -43,7 +46,8 @@ struct Encoder final {
   static std::string_view cancel_all_orders(
       std::string &buffer, CancelAllOrders const &, std::string_view const &request_id, std::string_view const &symbol = {});
 
-  static std::string_view countdown_cancel_all(std::string &buffer, std::chrono::milliseconds countdown, std::string_view const &symbol);
+  static std::string_view countdown_cancel_all(
+      std::string &buffer, std::chrono::milliseconds now_utc, std::chrono::milliseconds countdown, std::string_view const &symbol);
 };
 
 }  // namespace json

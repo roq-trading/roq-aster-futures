@@ -22,6 +22,7 @@ struct API final {
     std::string_view open_orders;
     std::string_view order;
     std::string_view user_trades;
+    std::string_view batch_orders;
     std::string_view place_order;
     std::string_view modify_order;
     std::string_view cancel_order;

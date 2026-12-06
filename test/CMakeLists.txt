@@ -16,14 +16,16 @@ set(SOURCES
     json_force_order.cpp
     # rest
     json_account_ack.cpp
+    json_batch_orders_ack.cpp
+    json_cancel_all_orders_ack.cpp
+    json_cancel_order_ack.cpp
+    json_error_ack.cpp
     json_listen_key_ack.cpp
+    json_modify_order_ack.cpp
     json_open_orders_ack.cpp
     json_order_ack.cpp
-    json_user_trades_ack.cpp
     json_place_order_ack.cpp
-    json_cancel_order_ack.cpp
-    json_modify_order_ack.cpp
-    json_cancel_all_orders_ack.cpp
+    json_user_trades_ack.cpp
     # ws
     json_order_trade_update.cpp
     json_listen_key_expired.cpp
