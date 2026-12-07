@@ -96,6 +96,10 @@
     {
       "name": "msg",
       "type": "std/string_view"
+    },
+    {
+      "name": "cumQty",
+      "type": "std/double"
     }
   ]
 }
