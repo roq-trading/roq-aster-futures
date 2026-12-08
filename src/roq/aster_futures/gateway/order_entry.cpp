@@ -261,7 +261,6 @@ void OrderEntry::get_listen_key(TraceInfo const &trace_info) {
         .body = {},
         .quality_of_service = {},
     };
-    log::warn("DEBUG request={}"sv, request);
     auto callback = [this](auto &event, [[maybe_unused]] auto &request_id) { get_listen_key_ack(event); };
     (*connection_)(request, callback, "listen_key"sv);
   });
@@ -270,7 +269,6 @@ void OrderEntry::get_listen_key(TraceInfo const &trace_info) {
 void OrderEntry::get_listen_key_ack(Trace<web::rest::Response> const &event) {
   profile_.listen_key_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
     };
@@ -309,7 +307,6 @@ void OrderEntry::get_account(TraceInfo const &trace_info) {
         .body = {},
         .quality_of_service = {},
     };
-    log::warn("DEBUG request={}"sv, request);
     auto callback = [this](auto &event, [[maybe_unused]] auto &request_id) { get_account_ack(event); };
     (*connection_)(request, callback, "account"sv);
   });
@@ -318,7 +315,6 @@ void OrderEntry::get_account(TraceInfo const &trace_info) {
 void OrderEntry::get_account_ack(Trace<web::rest::Response> const &event) {
   profile_.account_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
     };
@@ -395,7 +391,6 @@ void OrderEntry::get_open_orders(TraceInfo const &trace_info) {
 void OrderEntry::get_open_orders_ack(Trace<web::rest::Response> const &event) {
   profile_.open_orders_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
     };
@@ -412,7 +407,6 @@ void OrderEntry::get_open_orders_ack(Trace<web::rest::Response> const &event) {
 void OrderEntry::operator()(Trace<protocol::json::OpenOrdersAck> const &event) {
   auto &[trace_info, open_orders_ack] = event;
   for (auto &item : open_orders_ack.data) {
-    log::warn("DEBUG item={}"sv, item);
     auto external_order_id = fmt::format("{}"sv, item.order_id);
     auto remaining_quantity = item.orig_qty - item.executed_qty;
     auto order_update = server::oms::OrderUpdate{
@@ -453,7 +447,6 @@ void OrderEntry::operator()(Trace<protocol::json::OpenOrdersAck> const &event) {
         .update_type = UpdateType::SNAPSHOT,
         .sending_time_utc = {},
     };
-    log::warn("DEBUG order_update={}"sv, order_update);
     create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
   }
 }
@@ -485,7 +478,6 @@ void OrderEntry::get_order(
 void OrderEntry::get_order_ack(Trace<web::rest::Response> const &event, std::string_view const &client_order_id) {
   profile_.order_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
       auto order_update = server::oms::OrderUpdate{
@@ -526,7 +518,6 @@ void OrderEntry::get_order_ack(Trace<web::rest::Response> const &event, std::str
           .update_type = UpdateType::SNAPSHOT,
           .sending_time_utc = {},
       };
-      log::warn("DEBUG order_update={}"sv, order_update);
       create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
     };
     auto handle_success = [&](auto &body) {
@@ -590,7 +581,6 @@ void OrderEntry::operator()(Trace<protocol::json::OrderAck> const &event) {
       .update_type = UpdateType::SNAPSHOT,
       .sending_time_utc = {},
   };
-  log::warn("DEBUG order_update={}"sv, order_update);
   create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
 }
 
@@ -625,7 +615,6 @@ void OrderEntry::get_user_trades(TraceInfo const &trace_info) {
 void OrderEntry::get_user_trades_ack(Trace<web::rest::Response> const &event) {
   profile_.user_trades_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
     };
@@ -656,7 +645,6 @@ void OrderEntry::batch_orders(Trace<server::oms::Batch> const &event) {
     auto &[trace_info, batch] = event;
     std::vector<uint64_t> order_ids;
     auto query = protocol::json::Encoder::batch_orders(encode_buffer_, batch, order_ids);
-    log::warn("DEBUG query={}"sv, query);
     auto query_2 = account_.create_query(trace_info, query);
     auto request = web::rest::Request{
         .method = web::http::Method::POST,
@@ -814,7 +802,6 @@ void OrderEntry::place_order(Trace<server::oms::Create> const &event) {
 void OrderEntry::place_order_ack(Trace<web::rest::Response> const &event, uint8_t user_id, uint64_t order_id, uint32_t version) {
   profile_.place_order_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
       auto response = server::oms::Response{
@@ -836,7 +823,6 @@ void OrderEntry::place_order_ack(Trace<web::rest::Response> const &event, uint8_
     auto handle_success = [&](auto &body) {
       protocol::json::PlaceOrderAck place_order_ack{body, decode_buffer_};
       log::info<2>("place_order_ack={}"sv, place_order_ack);
-      log::warn("DEBUG place_order_ack={}"sv, place_order_ack);
       if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, place_order_ack, user_id, order_id, version);
       }
@@ -891,7 +877,6 @@ void OrderEntry::operator()(
       .update_type = UpdateType::INCREMENTAL,
       .sending_time_utc = {},
   };
-  log::warn("DEBUG order_update={}"sv, order_update);
   create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
 }
 
@@ -926,7 +911,6 @@ void OrderEntry::modify_order(Trace<server::oms::Modify> const &event) {
 void OrderEntry::modify_order_ack(Trace<web::rest::Response> const &event, uint8_t user_id, uint64_t order_id, uint32_t version) {
   profile_.modify_order_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
       auto response = server::oms::Response{
@@ -948,7 +932,6 @@ void OrderEntry::modify_order_ack(Trace<web::rest::Response> const &event, uint8
     auto handle_success = [&](auto &body) {
       protocol::json::ModifyOrderAck modify_order_ack{body, decode_buffer_};
       log::info<2>("modify_order_ack={}"sv, modify_order_ack);
-      log::warn("DEBUG modify_order_ack={}"sv, modify_order_ack);
       if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, modify_order_ack, user_id, order_id, version);
       }
@@ -1003,7 +986,6 @@ void OrderEntry::operator()(
       .update_type = UpdateType::INCREMENTAL,
       .sending_time_utc = {},
   };
-  log::warn("DEBUG order_update={}"sv, order_update);
   create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
 }
 
@@ -1038,7 +1020,6 @@ void OrderEntry::cancel_order(Trace<server::oms::Cancel> const &event) {
 void OrderEntry::cancel_order_ack(Trace<web::rest::Response> const &event, uint8_t user_id, uint64_t order_id, uint32_t version) {
   profile_.cancel_order_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
       auto response = server::oms::Response{
@@ -1060,7 +1041,6 @@ void OrderEntry::cancel_order_ack(Trace<web::rest::Response> const &event, uint8
     auto handle_success = [&](auto &body) {
       protocol::json::CancelOrderAck cancel_order_ack{body, decode_buffer_};
       log::info<2>("cancel_order_ack={}"sv, cancel_order_ack);
-      log::warn("DEBUG cancel_order_ack={}"sv, cancel_order_ack);
       if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, cancel_order_ack, user_id, order_id, version);
       }
@@ -1115,7 +1095,6 @@ void OrderEntry::operator()(
       .update_type = UpdateType::INCREMENTAL,
       .sending_time_utc = {},
   };
-  log::warn("DEBUG order_update={}"sv, order_update);
   create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
 }
 
@@ -1157,7 +1136,6 @@ void OrderEntry::cancel_all_orders(Trace<server::oms::CancelAll> const &event) {
 void OrderEntry::cancel_all_orders_ack(Trace<web::rest::Response> const &event) {
   profile_.cancel_all_orders_ack([&]() {
     auto &[trace_info, response] = event;
-    log::warn("DEBUG response={}"sv, response);
     auto handle_error = [&](auto origin, auto status, auto error, auto const &text) {
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
       auto cancel_all_orders_ack = CancelAllOrdersAck{
@@ -1183,7 +1161,6 @@ void OrderEntry::cancel_all_orders_ack(Trace<web::rest::Response> const &event) 
     auto handle_success = [&](auto &body) {
       protocol::json::CancelAllOrdersAck cancel_all_orders_ack{body, decode_buffer_};
       log::info<2>("cancel_all_orders_ack={}"sv, cancel_all_orders_ack);
-      log::warn("DEBUG cancel_all_orders_ack={}"sv, cancel_all_orders_ack);
       if (cancel_all_orders_ack.code != 0) {
         auto error = map(cancel_all_orders_ack.code).template get<Error>();
         handle_error(Origin::EXCHANGE, RequestStatus::REJECTED, error, cancel_all_orders_ack.msg);
@@ -1234,7 +1211,7 @@ void OrderEntry::countdown_cancel_all_ack(Trace<web::rest::Response> const &even
     auto &[trace_info, response] = event;
     auto [status, category, body] = response.result();
     if (status != web::http::Status::OK) {
-      log::warn(R"(DEBUG status={}, category={}, body="{}")"sv, status, category, body);
+      log::error(R"(Unexpected: status={}, category={}, body="{}")"sv, status, category, body);
     }
   });
 }

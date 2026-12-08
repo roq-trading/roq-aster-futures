@@ -255,14 +255,14 @@ int32_t DropCopy::download(Trace<State> const &event) {
 
 void DropCopy::operator()(Trace<protocol::json::Pong> const &event) {
   auto &[trace_info, pong] = event;
-  log::warn("DEBUG pong={}"sv, pong);
+  log::info<4>("pong={}"sv, pong);
 }
 
 // - market data
 
 void DropCopy::operator()(Trace<protocol::json::Ack> const &event) {
   auto &[trace_info, ack] = event;
-  log::warn("DEBUG ack={}"sv, ack);
+  log::info("ack={}"sv, ack);
 }
 
 void DropCopy::operator()(Trace<protocol::json::AggTrade> const &) {
@@ -298,20 +298,17 @@ void DropCopy::operator()(Trace<protocol::json::ForceOrder> const &) {
 void DropCopy::operator()(Trace<protocol::json::ListenKeyExpired> const &event) {
   auto &[trace_info, listen_key_expired] = event;
   log::info<2>("listen_key_expired={}"sv, listen_key_expired);
-  log::warn("DEBUG listen_key_expired={}"sv, listen_key_expired);
   close_and_restart();
 }
 
 void DropCopy::operator()(Trace<protocol::json::MarginCall> const &event) {
   auto &[trace_info, margin_call] = event;
   log::info<2>("margin_call={}"sv, margin_call);
-  log::warn("DEBUG margin_call={}"sv, margin_call);
 }
 
 void DropCopy::operator()(Trace<protocol::json::AccountUpdate> const &event) {
   auto &[trace_info, account_update] = event;
   log::info<2>("account_update={}"sv, account_update);
-  log::warn("DEBUG account_update={}"sv, account_update);
   for (auto &item : account_update.data.balances) {
     auto funds_update = FundsUpdate{
         .stream_id = stream_id,
@@ -352,7 +349,6 @@ void DropCopy::operator()(Trace<protocol::json::AccountUpdate> const &event) {
 void DropCopy::operator()(Trace<protocol::json::OrderTradeUpdate> const &event) {
   auto &[trace_info, order_trade_update] = event;
   log::info<2>("order_trade_update={}"sv, order_trade_update);
-  log::warn("DEBUG order_trade_update={}"sv, order_trade_update);
   auto &order = order_trade_update.order;
   auto external_order_id = fmt::format("{}"sv, order.order_id);
   auto remaining_quantity = order.original_quantity - order.accumulated_quantity;
@@ -394,7 +390,6 @@ void DropCopy::operator()(Trace<protocol::json::OrderTradeUpdate> const &event) 
       .update_type = UpdateType::INCREMENTAL,
       .sending_time_utc = order_trade_update.event_time,
   };
-  log::warn("DEBUG order_update={}"sv, order_update);
   create_trace_and_dispatch(shared_.dispatcher, trace_info, order_update, stream_id);
   if (order.execution_type == protocol::json::ExecutionType::TRADE) {
     auto external_trade_id = fmt::format("{}"sv, order.order_trade_time);  // XXX FIXME TODO something more useful for reconciliation
@@ -438,7 +433,6 @@ void DropCopy::operator()(Trace<protocol::json::OrderTradeUpdate> const &event) 
 void DropCopy::operator()(Trace<protocol::json::AccountConfigUpdate> const &event) {
   auto &[trace_info, account_config_update] = event;
   log::info<2>("account_config_update={}"sv, account_config_update);
-  log::warn("DEBUG account_config_update={}"sv, account_config_update);
 }
 
 // helpers
@@ -489,7 +483,7 @@ void DropCopy::check_listen_key(TraceInfo const &trace_info) {
     if (trace_info.origin_create_time < next_listen_key_refresh_) {
       return;
     }
-    log::warn("DEBUG requesting listen-key..."sv);
+    log::info("Requesting listen-key..."sv);
     request_.listen_key.request(trace_info);
   }
   next_listen_key_refresh_ = trace_info.origin_create_time + LISTEN_KEY_REFRESH_FREQ;

@@ -258,7 +258,7 @@ void Controller::check_drop_copy_zombies(TraceInfo const &trace_info) {
     (*iter).second.reset();
     log::info(R"(DropCopy (user-stream) was removed for account="{}")"sv, account);
     //
-    log::warn("DEBUG requesting new listen-key..."sv);
+    log::info("Requesting new listen-key..."sv);
     get_request(requests_, account).listen_key.request(trace_info);
   }
   drop_copy_zombies_.clear();
