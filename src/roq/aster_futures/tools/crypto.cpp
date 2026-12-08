@@ -27,8 +27,8 @@ auto const EIP712_DOMAIN = utils::eth::Domain{
 
 // === IMPLEMENTATION ===
 
-Crypto::Crypto(std::string_view const &key, std::string_view const &secret, bool disable_secp256k1) : key_{key}, account_{secret, disable_secp256k1} {
-  log::info("Public wallet address: {}"sv, account_.get_address());
+Crypto::Crypto(std::string_view const &key, std::string_view const &secret) : key_{key}, account_{secret} {
+  log::info("Public wallet address: {}"sv, account_.get_public_address());
 }
 
 std::string Crypto::sign_message(std::chrono::microseconds now_utc, std::string_view const &message) {
@@ -44,7 +44,7 @@ std::string Crypto::sign_message(std::chrono::microseconds now_utc, std::string_
   if (!std::empty(message)) {
     fmt::format_to(std::back_inserter(message_for_signing), "{}&"sv, message);
   }
-  fmt::format_to(std::back_inserter(message_for_signing), "nonce={}&signer={}"sv, nonce.count(), account_.get_address());
+  fmt::format_to(std::back_inserter(message_for_signing), "nonce={}&signer={}"sv, nonce.count(), account_.get_public_address());
   std::array<utils::eth::Field, 1> data{{
       {
           .name = "msg"sv,
