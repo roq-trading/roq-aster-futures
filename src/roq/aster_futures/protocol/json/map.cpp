@@ -32,6 +32,9 @@ constexpr Helper<int32_t>::operator std::optional<roq::Error>() const {
       return roq::Error::UNDEFINED;
     case 429:  // Too Many Requests
       return Error::REQUEST_RATE_LIMIT_REACHED;
+    // 10xx General Server or Network Issues
+    case -1000:  // UNKNOWN | unknown error occurred while processing the request.
+      return Error::UNKNOWN;
     //
     case -2011:  // CANCEL_REJECTED | Unknown order sent.
       return Error::TOO_LATE_TO_MODIFY_OR_CANCEL;
