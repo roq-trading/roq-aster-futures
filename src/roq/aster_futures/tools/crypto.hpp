@@ -27,11 +27,9 @@ struct Crypto final {
 
  private:
   using Hash = utils::hash::Keccak256;
-  using Digest = std::array<std::byte, Hash::DIGEST_LENGTH>;
 
   std::string const key_;
   utils::eth::Account account_;
-  Digest digest_;
   Hash hash_;
 
   std::chrono::microseconds nonce_ = {};

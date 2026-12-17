@@ -217,8 +217,9 @@ void MarketData::operator()(Trace<web::socket::Binary> const &) {
 void MarketData::operator()(Trace<protocol::json::Pong> const &event) {
   profile_.pong([&]() {
     auto &[trace_info, pong] = event;
-    auto latency = std::chrono::duration_cast<std::chrono::milliseconds>(trace_info.source_receive_time) - std::chrono::milliseconds{pong.id};
+    log::info<4>("pong={}"sv, pong);
     // XXX FIXME TODO ExternalLatency
+    // auto latency = std::chrono::duration_cast<std::chrono::milliseconds>(trace_info.source_receive_time) - std::chrono::milliseconds{pong.id};
   });
 }
 
