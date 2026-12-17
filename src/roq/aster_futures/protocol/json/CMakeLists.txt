@@ -41,6 +41,7 @@ set(AUTOGEN_SCHEMAS
     listen_key_expired.json
     margin_call.json
     margin_call_positions_item.json
+    margin_mode_restriction.json
     margin_type.json
     mark_price_update.json
     mini_ticker.json

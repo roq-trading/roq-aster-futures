@@ -1,0 +1,9 @@
+{
+  "name": "roq/aster_futures/protocol/json/MarginModeRestriction",
+  "type": "enum",
+  "values": [
+    {
+      "name": "NORMAL"
+    }
+  ]
+}

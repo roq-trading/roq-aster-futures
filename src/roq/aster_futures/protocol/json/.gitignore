@@ -36,6 +36,7 @@ listen_key_ack.hpp
 listen_key_expired.hpp
 margin_call.hpp
 margin_call_positions_item.hpp
+margin_mode_restriction.hpp
 margin_type.hpp
 mark_price_update.hpp
 mini_ticker.hpp
@@ -94,6 +95,7 @@ listen_key_ack.cpp
 listen_key_expired.cpp
 margin_call.cpp
 margin_call_positions_item.cpp
+margin_mode_restriction.cpp
 margin_type.cpp
 mark_price_update.cpp
 mini_ticker.cpp

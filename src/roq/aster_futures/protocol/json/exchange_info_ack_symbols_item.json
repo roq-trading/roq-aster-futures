@@ -133,6 +133,10 @@
     {
       "name": "imn",
       "type": "std/double"
+    },
+    {
+      "name": "marginModeRestriction",
+      "type": "roq/aster_futures/protocol/json/MarginModeRestriction"
     }
   ]
 }
