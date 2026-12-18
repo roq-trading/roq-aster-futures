@@ -9,10 +9,6 @@ using namespace std::literals;
 namespace roq {
 
 namespace {
-server::tools::LogOnce LOG_ONCE{"Map"sv};
-}
-
-namespace {
 template <typename... Args>
 using Helper = detail::MapHelper<Args...>;
 }
@@ -23,8 +19,8 @@ using Helper = detail::MapHelper<Args...>;
 
 template <>
 template <>
-constexpr Helper<int32_t>::operator std::optional<roq::Error>() const {
-  auto value = std::get<0>(args_);
+constexpr Helper<int32_t, std::string_view>::operator std::optional<roq::Error>() const {
+  auto &[value, description] = args_;
   switch (value) {
     case 0:
       return roq::Error::UNDEFINED;
@@ -33,28 +29,29 @@ constexpr Helper<int32_t>::operator std::optional<roq::Error>() const {
     case 429:  // Too Many Requests
       return Error::REQUEST_RATE_LIMIT_REACHED;
     // 10xx General Server or Network Issues
-    case -1000:  // UNKNOWN | unknown error occurred while processing the request.
+    case -1'000:  // UNKNOWN | unknown error occurred while processing the request.
       return Error::UNKNOWN;
     //
-    case -2011:  // CANCEL_REJECTED | Unknown order sent.
+    case -2'011:  // CANCEL_REJECTED | Unknown order sent.
       return Error::TOO_LATE_TO_MODIFY_OR_CANCEL;
-    case -2013:  // NO_SUCH_ORDER | Order does not exist.
+    case -2'013:  // NO_SUCH_ORDER | Order does not exist.
       return Error::TOO_LATE_TO_MODIFY_OR_CANCEL;
-    case -2018:  // BALANCE_NOT_SUFFICIENT | Balance is insufficient.
+    case -2'018:  // BALANCE_NOT_SUFFICIENT | Balance is insufficient.
       return Error::INSUFFICIENT_FUNDS;
-    case -2019:  // MARGIN_NOT_SUFFICIEN | Margin is insufficient.
+    case -2'019:  // MARGIN_NOT_SUFFICIEN | Margin is insufficient.
       return Error::INSUFFICIENT_FUNDS;
   }
-  LOG_ONCE("error_code"sv, value);
+  static server::tools::LogOnce LOG_ONCE{"error_code"sv};
+  LOG_ONCE(description, value);
   return Error::UNKNOWN;
 }
 
-static_assert(Helper{int32_t{0}} == roq::Error::UNDEFINED);
-static_assert(Helper{int32_t{200}} == roq::Error::UNDEFINED);
+static_assert(Helper{int32_t{0}, ""sv} == roq::Error::UNDEFINED);
+static_assert(Helper{int32_t{200}, ""sv} == roq::Error::UNDEFINED);
 
 template <>
 template <>
-std::optional<roq::Error> Map<int32_t>::helper() const {
+std::optional<roq::Error> Map<int32_t, std::string_view>::helper() const {
   return Helper{args_};
 }
 

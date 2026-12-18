@@ -713,7 +713,7 @@ void OrderEntry::operator()(Trace<protocol::json::BatchOrdersAck> const &event, 
           .request_type = RequestType::CREATE_ORDER,
           .origin = Origin::EXCHANGE,
           .request_status = RequestStatus::REJECTED,
-          .error = map(item.code),
+          .error = map(item.code, item.msg),
           .text = item.msg,
           .version = 1,
           .request_id = {},
@@ -1162,7 +1162,7 @@ void OrderEntry::cancel_all_orders_ack(Trace<web::rest::Response> const &event) 
       protocol::json::CancelAllOrdersAck cancel_all_orders_ack{body, decode_buffer_};
       log::info<2>("cancel_all_orders_ack={}"sv, cancel_all_orders_ack);
       if (cancel_all_orders_ack.code != 0) {
-        auto error = map(cancel_all_orders_ack.code).template get<Error>();
+        auto error = map(cancel_all_orders_ack.code, cancel_all_orders_ack.msg).template get<Error>();
         handle_error(Origin::EXCHANGE, RequestStatus::REJECTED, error, cancel_all_orders_ack.msg);
       } else {
         create_trace_and_dispatch_2(trace_info, cancel_all_orders_ack);
@@ -1277,7 +1277,7 @@ void OrderEntry::process_response(Trace<web::rest::Response> const &event, auto 
               error_handler(Origin::EXCHANGE, RequestStatus::REJECTED, Error::UNKNOWN, message);
             } else {
               protocol::json::ErrorAck error_ack{body};
-              auto error = map(error_ack.code).template get<Error>();
+              auto error = map(error_ack.code, error_ack.msg).template get<Error>();
               error_handler(Origin::EXCHANGE, RequestStatus::REJECTED, error, error_ack.msg);
             }
         }
